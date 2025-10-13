@@ -1,0 +1,67 @@
+name: CI/CD Node.js Pipeline
+
+on:
+  push:
+    # Déclenche le workflow sur un push vers TOUTES les branches (Travail en binôme)
+    branches: ["*"] 
+  pull_request:
+    # Déclenche le workflow lors de la création ou mise à jour de TOUTES les Pull Requests
+    branches: ["*"] 
+
+jobs:
+  test:
+    name: Continuous Integration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        # Cette étape échouera si 'npm test' (Jest) retourne des erreurs.
+        run: npm test
+
+  deploy:
+    name: Continuous Deployment
+    runs-on: ubuntu-latest
+    # S'exécute uniquement si le job 'test' a réussi. C'est la "Porte de Qualité".
+    needs: [test]
+    
+    # Permissions essentielles pour que le job puisse écrire sur le dépôt (nécessaire pour GitHub Pages)
+    permissions:
+      contents: write
+      pages: write   
+      id-token: write
+      
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        
+      # --- Étape de génération dynamique (si vous avez fait le TP Étape 2) ---
+      # Cette étape crée le fichier index.html avec la date actuelle.
+      - name: Generate dynamic index.html
+        run: |
+          echo "<!DOCTYPE html>" > index.html
+          echo "<html lang='fr'><head> <meta charset='UTF-8'><title>TP Node.js CI/CD</title> </head>" >> index.html
+          echo "<body>" >> index.html
+          echo "<h1>Deploiement du projet binome !</h1>" >> index.html
+          echo "<p>Deploiement automatique reussi.</p>" >> index.html
+          # Affiche la date du déploiement
+          echo "<p><strong>Date et heure:</strong> $(date +"%d/%m/%Y %H:%M:%S") </p>" >> index.html
+          echo "<p>Ce site a ete genere par GitHub Actions.</p>" >> index.html
+          echo "</body></html>" >> index.html
+      # ---------------------------------------------------------------------
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          # Déploie tout le contenu du répertoire courant (qui inclut le nouvel index.html)
+          publish_dir: ./
